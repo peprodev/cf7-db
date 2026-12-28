@@ -90,7 +90,20 @@
     };
 
     if ($('#exported_data').length){
-      var table = $('#exported_data').DataTable({
+      var grid = $('#exported_data');
+      var prefix = 'cf7db:hidden:' + location.pathname + ':' + grid.attr('data-scope') + ':';
+      var fields = grid.find('thead th').map(function() {
+        return this.getAttribute('data-field');
+      }).get();
+      var visibility = fields.map(function(field) {
+        var hidden = false;
+        try {
+          hidden = field !== 'action' && localStorage.getItem(prefix + field) === '1';
+        } catch (e) { /* Storage may be disabled. */ }
+        return { visible: !hidden };
+      });
+      var table = grid.DataTable({
+      columns: visibility,
       aaSorting: [
         [1, 'desc']
       ],
@@ -175,10 +188,46 @@
         },
         {
           extend: 'colvis',
+          columns: ':not(.th-action)',
           text: _i18n.tbl177,}
 
       ]
     });
+      table.on('column-visibility.dt', function(event, settings, index, visible) {
+        var key = prefix + fields[index];
+        try {
+          if (visible) localStorage.removeItem(key);
+          else localStorage.setItem(key, '1');
+        } catch (e) { /* Keep the current view even when storage is unavailable. */ }
+      });
+
+      var dialog = document.getElementById('cf7db-details');
+      var list = $(dialog).find('dl');
+      grid.on('click', '.cf7db-view', function() {
+        var row = table.row($(this).closest('tr')).index();
+        list.empty();
+        table.columns().every(function(index) {
+          var cell = table.cell(row, index).node();
+          if (fields[index] === 'action') return;
+          if (fields[index] === '_sharp_id') {
+            $(dialog).find('bdi').text('#' + cell.textContent);
+            return;
+          }
+          var value = $(cell).children('p').length ?
+            $(cell).children('p').map(function() { return this.textContent; }).get().join(' ') :
+            cell.textContent;
+          $('<dt>').text(this.header().textContent).appendTo(list);
+          $('<dd dir="auto">').text(value || '—').appendTo(list);
+        });
+        if (dialog.showModal) dialog.showModal();
+        else dialog.setAttribute('open', '');
+      });
+      $(dialog).find('button').on('click', function() {
+        if (dialog.close) dialog.close();
+        else $(dialog).removeAttr('open').trigger('close');
+      });
+      $(dialog).on('close', function() { list.empty(); });
+
       table.on('draw', function() {
       var body = $(table.table().body());
       body.unhighlight();

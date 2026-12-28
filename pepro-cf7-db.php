@@ -305,7 +305,7 @@ if (!class_exists("cf7Database")) {
     public function db_container() {
       ob_start();
       $this->update_footer_info();
-      wp_enqueue_style("{$this->db_slug}", "{$this->assets_url}css/backend.css");
+      wp_enqueue_style("{$this->db_slug}", "{$this->assets_url}css/backend.css", array(), filemtime(__DIR__ . "/assets/css/backend.css"));
       wp_enqueue_style("{$this->td}_datatable");
       wp_enqueue_style("{$this->td}_jQconfirm");
       wp_enqueue_style("{$this->td}_fontawesome", "//use.fontawesome.com/releases/v5.13.1/css/all.css", array(), '5.13.1', 'all');
@@ -313,7 +313,7 @@ if (!class_exists("cf7Database")) {
       wp_enqueue_script("{$this->td}_datatable");
       wp_enqueue_script("{$this->td}_highlight.js");
       wp_enqueue_script("{$this->td}_SrchHighlt");
-      wp_register_script("{$this->db_slug}", "{$this->assets_url}/js/backend.js", array('jquery'), null, true);
+      wp_register_script("{$this->db_slug}", "{$this->assets_url}js/backend.js", array('jquery'), filemtime(__DIR__ . "/assets/js/backend.js"), true);
       is_rtl() and wp_add_inline_style("{$this->db_slug}", ".form-table th {}#wpfooter, #wpbody-content *:not(.dashicons ), #wpbody-content input:not([dir=ltr]), #wpbody-content textarea:not([dir=ltr]), h1.had, .caqpde>b.fa{ font-family: bodyfont, roboto, Tahoma; }");
       global $wpdb;
       $table = $this->db_table;
@@ -448,16 +448,23 @@ if (!class_exists("cf7Database")) {
                 }
               }
               $header["action"] = __('Action', $this->td);
-              $header = array_unique($header);
+              // Different CF7 keys (e.g. phone-number and phone_number) can share a label.
+              $counts = array_count_values($header);
+              foreach ($header as $key => $label) {
+                if ($counts[$label] > 1) {
+                  $header[$key] = $label . ' (' . $key . ')';
+                }
+              }
+              $scope = get_current_blog_id() . ':' . get_current_user_id() . ':' . $cf7;
               echo "
               <p><b>" . sprintf(_n("Your very first saved submition is showing below", "%s Saved Submission found", $total, $this->td), $total) . "</b>   {$items_per_page_selceter}</p>
-              <table border=\"1\" id=\"exported_data\" class=\"exported_data\">
+              <table border=\"1\" id=\"exported_data\" data-scope=\"{$scope}\" class=\"exported_data\">
               <thead>
               <tr>";
               foreach ($header as $key => $value) {
                 $extraClass = "";
                 if (in_array($key, apply_filters("pepro_cf7db_hide_col_from_export", array("action", "_sharp_id")))) { $extraClass = "noExport"; }
-                echo "<th class='th-{$key} $extraClass'>{$value}</th>";
+                echo "<th data-field='" . esc_attr($key) . "' class='th-" . esc_attr($key) . " $extraClass'>" . esc_html($value) . "</th>";
               }
               echo "
               </tr>
@@ -467,7 +474,7 @@ if (!class_exists("cf7Database")) {
               foreach ($header as $key => $value) {
                 $extraClass = "";
                 if (in_array($key, apply_filters("pepro_cf7db_hide_col_from_export", array("action", "_sharp_id")))) { $extraClass = "noExport"; }
-                echo "<th class='th-{$key} $extraClass'>{$value}</th>";
+                echo "<th data-field='" . esc_attr($key) . "' class='th-" . esc_attr($key) . " $extraClass'>" . esc_html($value) . "</th>";
               }
               echo "
               </tr>
@@ -480,23 +487,24 @@ if (!class_exists("cf7Database")) {
                   switch ($key) {
                     case '_sharp_id':
                       $val = $obj->id;
-                      echo "<td class='item_{$key} itd_{$obj->id}'>{$val}</th>";
+                      echo "<td class='item_{$key} itd_{$obj->id}'>{$val}</td>";
                       break;
                     case 'date_created':
-                      $val = "<p>" . date_i18n(get_option('date_format'), strtotime($obj->date_created)) . "</p><p>" . date_i18n(get_option('time_format'), strtotime($obj->date_created)) . "</p>";
-                      echo "<td class='item_{$key} itd_{$obj->id}'>{$val}</th>";
+                      $val = "<p>" . date_i18n(get_option('date_format'), strtotime($obj->date_created)) . "</p> <p>" . date_i18n(get_option('time_format'), strtotime($obj->date_created)) . "</p>";
+                      echo "<td class='item_{$key} itd_{$obj->id}'>{$val}</td>";
                       break;
                     case 'your-email':
                       $name = (isset($data_array['your-name']) ? $data_array['your-name'] : "");
                       $email = (isset($data_array['your-email']) ? $data_array['your-email'] : "");
                       $email = (isset($data_array['your-email']) ? $data_array['your-email'] : "");
-                      $val = "{$name}\r\n&lt;{$email}&gt;";
-                      echo "<td class='item_{$key} itd_{$obj->id}'>{$val}</th>";
+                      $val = esc_html("{$name}\r\n<{$email}>");
+                      echo "<td class='item_{$key} itd_{$obj->id}'>{$val}</td>";
                       break;
                     case 'action':
-                      $val = "<a href='javascript:;' title='" . esc_attr__("Delete this specific submition", $this->td) . "' class=\"button delete_item\" data-lid='{$obj->id}' ><span class='dashicons dashicons-trash'></span></a>
+                      $val = "<button type='button' class='button cf7db-view' aria-haspopup='dialog' aria-label='" . esc_attr__('View details') . " #" . absint($obj->id) . "' title='" . esc_attr__('View details') . "'><span aria-hidden='true' class='dashicons dashicons-visibility'></span></button> ";
+                      $val .= "<a href='javascript:;' title='" . esc_attr__("Delete this specific submition", $this->td) . "' class=\"button delete_item\" data-lid='{$obj->id}' ><span class='dashicons dashicons-trash'></span></a>
                     <span class='spinner loading_{$obj->id}'></span>";
-                      echo "<td class='item_{$key} itd_{$obj->id}'>{$val}</th>";
+                      echo "<td class='item_{$key} itd_{$obj->id}'>{$val}</td>";
                       break;
 
                     default:
@@ -516,6 +524,15 @@ if (!class_exists("cf7Database")) {
               }
               echo "</tbody>";
               echo "</table>";
+              ?>
+              <dialog id="cf7db-details" aria-labelledby="cf7db-title">
+                <header>
+                  <strong id="cf7db-title"><?php esc_html_e('Details'); ?> <bdi></bdi></strong>
+                  <button type="button" autofocus class="button"><?php esc_html_e('Close'); ?></button>
+                </header>
+                <dl></dl>
+              </dialog>
+              <?php
               echo '<div class="pagination" style="margin-top: 1.5rem;display: block;">';
               echo paginate_links(
                 array(

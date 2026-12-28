@@ -418,3 +418,32 @@ table th {
 	border-color: gray;
 	pointer-events: none;
 }
+
+#cf7db-details {
+  width: min(560px, 90vw);
+  max-height: 80vh;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: #1d2327;
+  box-shadow: 0 12px 48px #0003;
+}
+#cf7db-details::backdrop { background: rgba(15, 23, 42, .5); }
+#cf7db-details header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  background: white;
+  border-bottom: 1px solid #dcdcde;
+}
+#cf7db-title, #cf7db-details dl { margin: 0; }
+#cf7db-title { font-size: 18px; }
+#cf7db-details dl { padding: 0 24px 20px; overflow-wrap: anywhere; }
+#cf7db-details dt { margin: 16px 0 4px; font-weight: 600; color: #50575e; }
+#cf7db-details dd { margin: 0; white-space: pre-wrap; font-size: 15px; line-height: 1.7; }
+#exported_data .cf7db-view { margin: 2px; }
+#exported_data .cf7db-view .dashicons { vertical-align: middle; }
+#cf7db-details:not([open]) { display: none; }
